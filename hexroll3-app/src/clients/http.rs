@@ -463,10 +463,12 @@ pub fn save_vtt_state(
     // It was important enough to add sooner than later so that we can safely
     // get rid of http vtt state management without users loosing any data.
     let config_path = ClientState::path(sandbox_uid);
-    let file = File::create(config_path).expect("Failed to create vtt state data file");
-    let writer = std::io::BufWriter::new(file);
-    serde_json::to_writer_pretty(writer, &json_data)
-        .expect("Failed to write vtt state data file");
+    if let Err(err) = write_local_vtt_state(&config_path, &json_data) {
+        error!(
+            "Failed to save vtt state to {}: {err}",
+            config_path.display()
+        );
+    }
     if user_settings.local.unwrap_or(false) {
         *controller = VttStateApiController::Idle;
         return;
@@ -483,6 +485,15 @@ pub fn save_vtt_state(
         sandbox_uid.clone(),
         move |_data| StoreStateResponse {},
     );
+}
+
+fn write_local_vtt_state(path: &std::path::Path, json_data: &Value) -> anyhow::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let writer = std::io::BufWriter::new(File::create(path)?);
+    serde_json::to_writer_pretty(writer, json_data)?;
+    Ok(())
 }
 
 pub fn receive_vtt_store_response(
