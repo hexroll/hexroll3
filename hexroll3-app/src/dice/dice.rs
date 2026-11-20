@@ -651,13 +651,15 @@ struct DiceIsResolved(i32);
 struct SetLimits {
     max_n: Option<String>,
     max_y: f32,
+    dice_type: DiceType,
 }
 
-impl Default for SetLimits {
-    fn default() -> Self {
+impl SetLimits {
+    fn new(dice_type: DiceType) -> Self {
         Self {
             max_n: None,
             max_y: f32::MIN,
+            dice_type,
         }
     }
 }
@@ -692,12 +694,15 @@ fn detect_roll(
     names: Query<&Name>,
     all_global_transforms: Query<&GlobalTransform>,
     all_transforms: Query<&Transform>,
-    mut dice: Query<(Entity, &RigidBody, &mut DieTimer, Forces), Without<DiceIsResolved>>,
+    mut dice: Query<
+        (Entity, &DiceType, &RigidBody, &mut DieTimer, Forces),
+        Without<DiceIsResolved>,
+    >,
     time: Res<Time>,
 ) {
     let mut d: HashMap<Entity, SetLimits> = HashMap::new();
 
-    for (e, b, mut dt, mut forces) in dice.iter_mut() {
+    for (e, t, b, mut dt, mut forces) in dice.iter_mut() {
         if (forces.angular_velocity().length() > 1.0 || dt.roll_time > 0.0)
             && dt.rest_time == 1.0
         {
@@ -719,7 +724,7 @@ fn detect_roll(
             children.iter_descendants(e).for_each(|entity| {
                 if let Ok(n) = names.get(entity) {
                     if n.to_string().starts_with('v') {
-                        let set_entry = d.entry(e).or_insert(SetLimits::default());
+                        let set_entry = d.entry(e).or_insert(SetLimits::new(t.clone()));
                         let gt = all_global_transforms.get(entity).unwrap();
                         let y = gt.translation().y;
                         let last_y = set_entry.max_y;
@@ -729,6 +734,7 @@ fn detect_roll(
                                 SetLimits {
                                     max_y: y,
                                     max_n: Some(n.to_string()),
+                                    dice_type: t.clone(),
                                 },
                             );
                         }
@@ -759,6 +765,11 @@ fn detect_roll(
                 .next()
                 .and_then(|s| s.trim_start_matches('v').parse::<i32>().ok())
             {
+                let value = if value == 0 && v.dice_type == DiceType::D10 {
+                    10
+                } else {
+                    value
+                };
                 commands.entity(e).try_insert(DiceIsResolved(value));
             }
         }
