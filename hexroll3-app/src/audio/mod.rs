@@ -35,7 +35,8 @@ pub struct SoundtrackPlugin;
 
 impl Plugin for SoundtrackPlugin {
     fn build(&self, app: &mut App) {
-        if app.world().get_resource::<UserSettings>().unwrap().audio {
+        let audio_enabled = app.world().get_resource::<UserSettings>().unwrap().audio;
+        if audio_enabled && output_device_available() {
             app.add_plugins(bevy_seedling::SeedlingPlugin::default())
                 .add_systems(Startup, setup)
                 .add_systems(Update, fade_in_new_players)
@@ -43,8 +44,21 @@ impl Plugin for SoundtrackPlugin {
                 .add_observer(on_toggle_audio)
                 .add_observer(on_dungeon_sound)
                 .add_observer(on_battlemap_sound);
+        } else {
+            app.init_asset::<AudioSample>();
         }
     }
+}
+
+fn output_device_available() -> bool {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    let available = cpal::default_host()
+        .default_output_device()
+        .is_some_and(|device| device.default_output_config().is_ok());
+    if !available {
+        warn!("No usable audio output device, running without audio");
+    }
+    available
 }
 
 #[derive(Resource)]
