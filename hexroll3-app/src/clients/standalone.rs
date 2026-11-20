@@ -625,6 +625,10 @@ pub fn request_hex_map_standalone(
         return;
     };
     if map_data.generating {
+        // NOTE: Trigger the cleanup so not to carry state to the next sandbox.
+        commands.trigger(PostMapLoadedOpPrefix {
+            post_map_op: trigger.0.post_map_loaded_op.clone(),
+        });
         commands.trigger(trigger.0.post_map_loaded_op.clone());
         return;
     }

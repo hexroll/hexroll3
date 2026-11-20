@@ -146,7 +146,9 @@ fn show_sandbox_options(
                     c.spawn(text_centered("Your sandboxes"));
                     c.spawn_spacer();
                     c.spawn_list(|c| {
-                        user_settings.sandboxes.iter().for_each(|v| {
+                        let mut sandboxes: Vec<_> = user_settings.sandboxes.iter().collect();
+                        sandboxes.sort_by_key(|v| std::cmp::Reverse(v.last_used.unwrap_or(0)));
+                        sandboxes.into_iter().for_each(|v| {
                             let v_sid = v.sandbox.clone().unwrap();
                             if v.local.unwrap_or(false) && !UserSettings::sandbox_exists(&v_sid) {
                                 return;
