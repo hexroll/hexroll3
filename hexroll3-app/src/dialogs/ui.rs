@@ -182,6 +182,27 @@ fn show_sandbox_options(
                             );
                         });
                     });
+                    c.spawn_spacer();
+                    c.spawn_text_button(
+                        TextButton::from_text(
+                            "Settings",
+                            Button::from_image(asset_server.load("icons/icon-settings.ktx2"))
+                                .button_size(Val::Px(60.0))
+                                .image_size(Val::Px(32.0))
+                                .border_radius(Val::Percent(20.0)),
+                        )
+                        .width(Val::Px(200.0)),
+                    )
+                    .observe(
+                        |_: On<Pointer<Click>>,
+                         mut commands: Commands,
+                         modals: Query<Entity, With<ModalWindow>>| {
+                            for modal in modals.iter() {
+                                commands.entity(modal).try_despawn();
+                            }
+                            commands.run_system_cached(show_settings);
+                        },
+                    );
                 });
                 c.spawn_spacer();
                 c.spawn_col(|c| {
@@ -258,6 +279,85 @@ fn show_sandbox_options(
                     );
                 });
             });
+        });
+}
+
+#[derive(Component)]
+struct UiScaleSelector;
+
+const UI_SCALE_OPTIONS: [(&str, f32); 6] = [
+    ("0.5", 0.5),
+    ("0.75", 0.75),
+    ("1.0", 1.0),
+    ("1.25", 1.25),
+    ("1.5", 1.5),
+    ("2.0", 2.0),
+];
+
+fn show_settings(
+    mut next_state: ResMut<NextState<DiscreteAppState>>,
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    user_settings: Res<UserSettings>,
+) {
+    next_state.set(DiscreteAppState::Modal);
+    let current_scale = user_settings.ui_scale_factor.unwrap_or(1.0);
+    commands
+        .spawn(modal_window("SettingsDialog"))
+        .with_children(|c| {
+            c.spawn(text_centered("User Interface Scale"));
+            c.spawn_spacer();
+            c.spawn_row_with_wrap(AlignItems::Center, |c| {
+                for (label, scale) in UI_SCALE_OPTIONS {
+                    c.spawn_text_button(TextButton::from_text(
+                        label,
+                        Button::from_image(asset_server.load("icons/icon-scale.ktx2"))
+                            .button_size(Val::Px(40.0))
+                            .image_size(Val::Px(24.0))
+                            .border_radius(Val::Percent(20.0)),
+                    ))
+                    .insert_if(BorderColor::all(Color::WHITE), || scale == current_scale)
+                    .insert(UiScaleSelector)
+                    .observe(
+                        move |trigger: On<Pointer<Click>>,
+                              mut commands: Commands,
+                              mut user_settings: ResMut<UserSettings>,
+                              mut ui_scale: ResMut<UiScale>,
+                              group: Query<Entity, With<UiScaleSelector>>| {
+                            group.iter().for_each(|e| {
+                                commands.entity(e).try_remove::<BorderColor>();
+                            });
+                            commands
+                                .entity(trigger.entity)
+                                .insert(BorderColor::all(Color::WHITE));
+                            ui_scale.0 = scale;
+                            user_settings.ui_scale_factor = Some(scale);
+                            user_settings.save();
+                        },
+                    );
+                }
+            });
+            c.spawn_spacer();
+            c.spawn_text_button(
+                TextButton::from_text(
+                    "Close",
+                    Button::from_image(asset_server.load("icons/icon-chevron-128-left.ktx2"))
+                        .button_size(Val::Px(60.0))
+                        .image_size(Val::Px(32.0))
+                        .border_radius(Val::Percent(20.0)),
+                )
+                .width(Val::Px(200.0)),
+            )
+            .observe(
+                |_: On<Pointer<Click>>,
+                 mut commands: Commands,
+                 modals: Query<Entity, With<ModalWindow>>| {
+                    for modal in modals.iter() {
+                        commands.entity(modal).try_despawn();
+                    }
+                    commands.trigger(OpenSandboxOptionsModal);
+                },
+            );
         });
 }
 
