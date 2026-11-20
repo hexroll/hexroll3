@@ -69,22 +69,32 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    const ICON_SIZE: f32 = 80.0;
+    const LOCATION_ICON_SIZE: f32 = ICON_SIZE * 1.5;
+
     let mut dial_assets: DialAssets<DialIcon> = DialAssets::new(
-        meshes.add(Plane3d::new(Vec3::NEG_Z, Vec2::splat(80.0))),
+        meshes.add(Plane3d::new(Vec3::NEG_Z, Vec2::splat(ICON_SIZE))),
         meshes.add(Circle::new(1.0)),
     );
+    let location_icon_mesh = meshes.add(Plane3d::new(Vec3::NEG_Z, Vec2::splat(LOCATION_ICON_SIZE)));
     dial_assets.add_item(
         DialIcon::Shop,
         "icons/icon-dwelling.ktx2",
         &mut materials,
         &asset_server,
     );
+    dial_assets
+        .menu_item_billboard_overrides
+        .insert(DialIcon::Shop, location_icon_mesh.clone());
     dial_assets.add_item(
         DialIcon::Inn,
         "icons/icon-inn.ktx2",
         &mut materials,
         &asset_server,
     );
+    dial_assets
+        .menu_item_billboard_overrides
+        .insert(DialIcon::Inn, location_icon_mesh);
     dial_assets.add_item(
         DialIcon::Trash,
         "icons/icon-trash.ktx2",

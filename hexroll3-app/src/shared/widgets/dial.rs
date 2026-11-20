@@ -93,6 +93,7 @@ where
 {
     pub menu_color_disc: Handle<Mesh>,
     pub menu_item_billboard: Handle<Mesh>,
+    pub menu_item_billboard_overrides: HashMap<T, Handle<Mesh>>,
     pub icon_materials: HashMap<T, Handle<StandardMaterial>>,
 }
 
@@ -104,6 +105,7 @@ where
         DialAssets {
             menu_color_disc,
             menu_item_billboard,
+            menu_item_billboard_overrides: HashMap::new(),
             icon_materials: HashMap::new(),
         }
     }
@@ -265,7 +267,13 @@ impl MenuItemSpawner for EntityCommands<'_> {
             ))
             .with_child((
                 DialButtonIcon,
-                Mesh3d(dial_assets.menu_item_billboard.clone()),
+                Mesh3d(
+                    dial_assets
+                        .menu_item_billboard_overrides
+                        .get(&icon)
+                        .cloned()
+                        .unwrap_or_else(|| dial_assets.menu_item_billboard.clone()),
+                ),
                 MeshMaterial3d(dial_assets.icon_materials.get(&icon).unwrap().clone()),
                 Pickable {
                     should_block_lower: false,
