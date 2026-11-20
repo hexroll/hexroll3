@@ -25,10 +25,14 @@
 
 use bevy::{
     prelude::*,
+    ui::UiSystems,
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
+use bevy_ui_text_input::{TextInputBuffer, text_input_pipeline::TextInputPipeline};
 
 use super::cursor::PointerExclusivityIsPreferred;
+use cosmic_text::Cursor as CosmicCursor;
+use cosmic_text::{Action, Edit, Motion, Selection};
 
 pub struct ModalPlugin;
 
@@ -56,6 +60,12 @@ impl Plugin for ModalPlugin {
             .add_systems(
                 Update,
                 on_modal_keys.run_if(in_state(DiscreteAppState::Modal)),
+            )
+            .add_systems(
+                PostUpdate,
+                apply_autocomplete_on_text_input
+                    .after(UiSystems::PostLayout)
+                    .run_if(in_state(DiscreteAppState::Modal)),
             );
     }
 }
@@ -124,4 +134,71 @@ fn on_modal_keys(
     if key.just_pressed(KeyCode::Escape) && *sub_state == ModalState::Dialog {
         next_state.set(DiscreteAppState::Normal);
     }
+}
+
+#[derive(Component)]
+pub struct AutoCompleteInput(pub Vec<String>);
+
+pub fn apply_autocomplete_on_text_input(
+    mut prev_text: Local<String>,
+    mut filter_field: Query<(&mut TextInputBuffer, &AutoCompleteInput)>,
+    mut pipeline: ResMut<TextInputPipeline>,
+    mut timer: Local<Option<f32>>,
+    time: Res<Time>,
+) {
+    let Ok((mut buffer, auto_complete_data)) = filter_field.single_mut() else {
+        *timer = None;
+        *prev_text = String::new();
+        return;
+    };
+
+    let font_system = &mut pipeline.font_system;
+    let current = buffer.get_text();
+    let mut editor = buffer.editor.borrow_with(font_system);
+
+    let pos = editor.cursor();
+
+    let current = &current[..pos.index];
+
+    let text_buffer_changed = current != *prev_text;
+    if text_buffer_changed {
+        let timer_should_reset = current.len() > prev_text.len();
+        *prev_text = current.to_string();
+        *timer = if timer_should_reset { Some(0.1) } else { None };
+        return;
+    }
+
+    let Some(remaining) = *timer else {
+        return;
+    };
+    let remaining = remaining - time.delta_secs();
+    if remaining > 0.0 {
+        *timer = Some(remaining);
+        return;
+    }
+    *timer = None;
+
+    // Perform auto-completion
+    let current_lower = current.to_lowercase();
+    let Some(full) = auto_complete_data
+        .0
+        .iter()
+        .find(|t| t.to_lowercase().starts_with(&current_lower) && t.len() > current.len())
+        .cloned()
+    else {
+        return;
+    };
+
+    let typed_len = current.len();
+    let full_len = full.len();
+
+    // Update the buffer and select till the end of the match
+    editor.action(Action::Motion(Motion::BufferStart));
+    let start = editor.cursor();
+    editor.set_selection(Selection::Normal(start));
+    editor.action(Action::Motion(Motion::BufferEnd));
+    editor.insert_string(&full, None);
+
+    editor.set_selection(Selection::Normal(CosmicCursor::new(0, full_len)));
+    editor.set_cursor(CosmicCursor::new(0, typed_len));
 }
