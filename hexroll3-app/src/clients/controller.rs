@@ -89,6 +89,7 @@ impl Plugin for ApiControllerPlugin {
             .add_observer(backend_router::<RerollEntity>)
             .add_observer(backend_router::<RequestMapFromBackend>)
             .add_observer(backend_router::<SearchEntitiesInBackend>)
+            .add_observer(backend_router::<SearchBookmarksInBackend>)
             .add_observer(backend_router::<RenameSandboxEntity>)
             .add_observer(backend_router::<PerformHexMapActionInBackend>)
             // ---------------------------------------------------------------------------------------------
@@ -562,6 +563,12 @@ pub fn receive_reroll_response(
 // ---------------------------------------------------------------------------------------------------------
 #[derive(Event, Clone)]
 pub struct SearchEntitiesInBackend {
+    pub query: String,
+}
+
+// ---------------------------------------------------------------------------------------------------------
+#[derive(Event, Clone)]
+pub struct SearchBookmarksInBackend {
     pub query: String,
 }
 

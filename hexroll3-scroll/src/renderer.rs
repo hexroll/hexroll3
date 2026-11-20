@@ -84,6 +84,45 @@ pub fn render_entity_html(
     Ok((String::new(), String::new()))
 }
 
+/// Generates HTML for the given object <%header%> using a specified template.
+///
+/// # Arguments
+///
+/// * `instance` - Reference to the CachedInstance containing class specifications.
+/// * `tx` - Read-only transaction for accessing repository data.
+/// * `obj` - JSON object representing the data to be rendered.
+///
+/// # Returns
+///
+/// A `String` containing the rendered HTML if the class has an HTML header;
+/// otherwise, returns an empty string.
+///
+/// The function sets up a rendering environment, prepares the renderer, and attempts
+/// to render the template with the provided data.
+pub fn render_entity_header(
+    instance: &SandboxInstance,
+    blueprint: &mut SandboxBlueprint,
+    tx: &ReadOnlyTransaction,
+    obj: &serde_json::Value,
+) -> anyhow::Result<String> {
+    let mut env = Environment::new();
+    prepare_renderer(&mut env, instance, Some(blueprint));
+    if let Some(class_spec) = obj["class"]
+        .as_str()
+        .and_then(|name| instance.resolve_class(blueprint, &name))
+    {
+        if let Some(html_header) = &class_spec.html_header {
+            let rendered_entity =
+                render_entity(instance, blueprint, tx, obj, true)?;
+            let rendered_header = env
+                .render_str(html_header.as_str(), &rendered_entity)
+                .map_err(anyhow::Error::new)?;
+            return Ok(rendered_header);
+        }
+    }
+    Ok(String::new())
+}
+
 pub fn render_entity<T: ReadOnlyLoader>(
     instance: &SandboxInstance,
     blueprint: &mut SandboxBlueprint,

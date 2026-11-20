@@ -63,7 +63,7 @@ use crate::{
         tweens::UiImageNodeAlphaLens,
         vtt::VttData,
         widgets::{
-            buttons::{MenuButtonDisabled, ToggleResourceWrapper},
+            buttons::{MenuButtonDisabled, SetButtonSwitcherEx, ToggleResourceWrapper},
             cursor::{CursorController, PointerOnHover},
         },
     },
@@ -74,7 +74,7 @@ use super::{
     ContentDarkMode, ContentMode, EditableProxy, EntityRenderingCompleted, NpcAnchor,
     ScrollToAnchor,
     clipboard::CopyOnRightClick,
-    context::{ContentContext, Spoilers},
+    context::{Bookmark, ContentContext, Spoilers},
     demidom::*,
     header::{
         EditableTitleInput, make_header_bundle, teardown_editable_title_post_edit,
@@ -912,6 +912,7 @@ fn on_render_entity_content(
     }
 
     if let Some(resp) = resp {
+        commands.run_system_cached(set_header_state);
         if !resp.rerollable {
             if content_stuff.unlocked {
                 commands.entity(*reroller).try_insert(MenuButtonDisabled);
@@ -931,6 +932,37 @@ fn on_render_entity_content(
             map_coords: resp.coords,
             fetch_reason: why.clone(),
         })
+    }
+}
+
+fn set_header_state(
+    mut commands: Commands,
+    content_context: Res<ContentContext>,
+    bookmark: Single<
+        Entity,
+        (
+            With<super::header::ContentBookmarkMarker>,
+            Without<super::header::RerollButtonMarker>,
+        ),
+    >,
+    vtt_data: Res<VttData>,
+) {
+    if let Some(uid) = &content_context.current_entity_uid {
+        if vtt_data.is_bookmarked(uid) {
+            commands
+                .entity(*bookmark)
+                .trigger(|entity| SetButtonSwitcherEx {
+                    entity,
+                    state: Bookmark::On,
+                });
+        } else {
+            commands
+                .entity(*bookmark)
+                .trigger(|entity| SetButtonSwitcherEx {
+                    entity,
+                    state: Bookmark::Off,
+                });
+        }
     }
 }
 

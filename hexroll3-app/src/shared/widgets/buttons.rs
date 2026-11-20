@@ -251,6 +251,12 @@ pub struct ToggleButtonSwitcherEx {
     pub insert_state_as_resource: bool,
 }
 
+#[derive(EntityEvent)]
+pub struct SetButtonSwitcherEx<T: Component + Default + Switch + PartialEq + Clone> {
+    pub entity: Entity,
+    pub state: T,
+}
+
 #[derive(Event, Default)]
 pub struct ToggleEventWrapper<T> {
     pub value: T,
@@ -402,6 +408,29 @@ impl MenuButtonSwitcher for EntityCommands<'_> {
             ));
         }
         self.observe(
+            |trigger: On<SetButtonSwitcherEx<T>>,
+             buttons: Query<Entity, (With<T>, Without<SwitchIcon>)>,
+             mut icons: Query<(Entity, &mut ImageNode, &T), With<SwitchIcon>>,
+             mut commands: Commands| {
+                let next_state = trigger.state.clone();
+
+                for (icon, mut image, icon_state) in icons.iter_mut() {
+                    if *icon_state == next_state {
+                        commands.entity(icon).insert(MenuButtonSwitcherIconShown);
+                        image.color.set_alpha(1.0);
+                    } else {
+                        commands
+                            .entity(icon)
+                            .remove::<MenuButtonSwitcherIconShown>();
+                        image.color.set_alpha(0.0);
+                    }
+                }
+                for b in buttons.iter() {
+                    commands.entity(b).insert(next_state.clone());
+                }
+            },
+        );
+        self.observe(
             |trigger: On<ToggleButtonSwitcherEx>,
              buttons: Query<Entity, (With<T>, Without<SwitchIcon>)>,
              mut icons: Query<(Entity, &T), With<SwitchIcon>>,
@@ -425,7 +454,9 @@ impl MenuButtonSwitcher for EntityCommands<'_> {
                         ));
                     }
                     if icon_state == current_state {
-                        commands.entity(icon).insert(MenuButtonSwitcherIconShown);
+                        commands
+                            .entity(icon)
+                            .remove::<MenuButtonSwitcherIconShown>();
                         commands.entity(icon).insert(bevy_tweening::Animator::new(
                             bevy_tweening::Tween::new(
                                 EaseFunction::CubicIn,

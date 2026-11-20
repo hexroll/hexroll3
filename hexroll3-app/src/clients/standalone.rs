@@ -66,7 +66,7 @@ use crate::{
         asynchttp::AsyncBackendTasks,
         effects::{EffectSystems, RollNewFeatureEffect},
         settings::UserSettings,
-        vtt::LoadVttState,
+        vtt::{LoadVttState, VttData},
     },
 };
 use crate::{content::context::ContentContext, shared::widgets::cursor::CursorController};
@@ -78,7 +78,7 @@ use super::{
     controller::{
         AppendResponse, ClientState, PerformHexMapActionInBackend, PostMapLoadedOp,
         PostMapLoadedOpPrefix, RequestMapFromBackend, RequestMapResult,
-        RequestSandboxFromBackend, SearchEntitiesInBackend,
+        RequestSandboxFromBackend, SearchBookmarksInBackend, SearchEntitiesInBackend,
     },
     http::LoadStateResponse,
     model::{BackendUid, RerollEntity, SearchResponse},
@@ -103,6 +103,7 @@ impl Plugin for StandaloneClientPlugin {
             .add_observer(request_a_reroll_standalone)
             .add_observer(request_hex_action_standlone)
             .add_observer(request_search_standalone)
+            .add_observer(request_bookmarks_standalone)
             .add_observer(rename_entity_standalone)
             // NOTE: Standalone player nodes are serverless as well:
             .add_observer(request_hex_map_for_standalone_player_node)
@@ -1532,4 +1533,140 @@ pub fn handle_user_triggered_rollback(
             });
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+pub fn request_bookmarks_standalone(
+    trigger: On<StandaloneBackendEvent<SearchBookmarksInBackend>>,
+    mut my_tasks: ResMut<AsyncBackendTasks<String, SearchResponse>>,
+    sandbox: Res<StandaloneSandbox>,
+    user_settings: Res<UserSettings>,
+    vtt_data: Res<VttData>,
+) {
+    let Some(sandbox_uid) = &user_settings.sandbox else {
+        return;
+    };
+    let bookmarked_uids: Vec<String> = vtt_data
+        .bookmarks
+        .as_ref()
+        .map(|v| v.iter().filter_map(|b| b.uid.clone()).collect())
+        .unwrap_or_default();
+
+    if bookmarked_uids.is_empty() {
+        return;
+    }
+
+    let instance = sandbox.instance.clone();
+    let term = trigger.0.query.clone();
+
+    if my_tasks
+        .spawn_standalone(
+            sandbox_uid.to_string(),
+            move || -> Option<SearchResponse> {
+                let result =
+                    search_bookmarks(&instance, term.clone(), &bookmarked_uids).to_string();
+                Some(serde_json::from_str(&result).unwrap_or_default())
+            },
+        )
+        .is_err()
+    {}
+}
+
+fn search_bookmarks(
+    instance: &SandboxInstance,
+    term: String,
+    bookmarked_uids: &[String],
+) -> serde_json::Value {
+    let Ok(mut blueprint) = instance.blueprint.lock() else {
+        return serde_json::Value::Null;
+    };
+    let term_lc = term.to_lowercase();
+    instance
+        .repo
+        .inspect(|tx| {
+            let mut primary_results = Vec::new();
+            let mut fallback_results = Vec::new();
+
+            for uid in bookmarked_uids {
+                let entity = match tx.load(uid) {
+                    Ok(e) => e,
+                    Err(_) => continue,
+                };
+                let (header_html, _body_html) =
+                    render_entity_html(instance, &mut blueprint, tx, &entity.value)?;
+
+                let (editable_title, doc_title) = extract_header_texts(&header_html);
+
+                if editable_title.to_lowercase().contains(&term_lc) {
+                    primary_results.push(make_bookmark_result(uid, editable_title, doc_title));
+                } else if doc_title.to_lowercase().contains(&term_lc) {
+                    let display_value = if editable_title.is_empty() {
+                        doc_title.clone()
+                    } else {
+                        editable_title
+                    };
+                    fallback_results.push(make_bookmark_result(uid, display_value, doc_title));
+                }
+            }
+
+            let results: Vec<serde_json::Value> = primary_results
+                .into_iter()
+                .chain(fallback_results)
+                .collect();
+
+            Ok(serde_json::json!({"results": results}))
+        })
+        .unwrap_or_else(|e| {
+            error!("{:?}", e);
+            serde_json::json!({"results": []})
+        })
+}
+
+fn extract_header_texts(header_html: &str) -> (String, String) {
+    let editable_title = {
+        let marker = r#"id="editable-title""#;
+        header_html
+            .find(marker)
+            .and_then(|attr_pos| {
+                let after_attr = &header_html[attr_pos + marker.len()..];
+                Some(
+                    after_attr
+                        .find('>')
+                        .map(|gt_pos| {
+                            let text_start = &after_attr[gt_pos + 1..];
+                            text_start.find("</span>").map_or_else(String::new, |end| {
+                                text_start[..end].trim().to_string()
+                            })
+                        })
+                        .unwrap_or_default(),
+                )
+            })
+            .unwrap_or_default()
+    };
+
+    let doc_title = {
+        let marker = r#"id="doc-title">"#;
+        header_html
+            .find(marker)
+            .and_then(|start| {
+                let after = &header_html[start + marker.len()..];
+                after
+                    .find("</div>")
+                    .map(|end| after[..end].trim().to_string())
+            })
+            .unwrap_or_default()
+    };
+
+    (editable_title, doc_title)
+}
+
+fn make_bookmark_result(uid: &str, value: String, details: String) -> serde_json::Value {
+    serde_json::json!({
+        "value":   value,
+        "details": details,
+        "uuid":    uid,
+        "type":    "",
+        "icon":    "",
+        "anchor":  "",
+    })
 }

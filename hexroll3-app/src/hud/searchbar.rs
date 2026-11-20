@@ -38,7 +38,7 @@ use super::{
 };
 use crate::{
     clients::{
-        controller::{SearchEntitiesInBackend, ShowSearchResults},
+        controller::{SearchBookmarksInBackend, SearchEntitiesInBackend, ShowSearchResults},
         model::{FetchEntityReason, SearchResponse},
     },
     hexmap::elements::FetchEntityFromStorage,
@@ -200,9 +200,14 @@ fn initiate_search(
                         state: MenuButtonSwitcherState::Toggled,
                     });
 
-                commands.trigger(SearchEntitiesInBackend {
-                    query: text.get_text(),
-                });
+                let query = text.get_text();
+                if let Some(bookmark_query) = query.strip_prefix('@') {
+                    commands.trigger(SearchBookmarksInBackend {
+                        query: bookmark_query.to_string(),
+                    });
+                } else {
+                    commands.trigger(SearchEntitiesInBackend { query });
+                }
                 *timer = None;
             }
         }

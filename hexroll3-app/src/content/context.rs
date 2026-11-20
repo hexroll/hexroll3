@@ -135,3 +135,34 @@ impl Switch for Spoilers {
         }
     }
 }
+
+#[derive(Component, Default, PartialEq, Clone)]
+pub enum Bookmark {
+    #[default]
+    Off,
+    On,
+}
+
+impl Switch for Bookmark {
+    fn rotate(&self) -> Self {
+        match self {
+            Bookmark::Off => Bookmark::On,
+            Bookmark::On => Bookmark::Off,
+        }
+    }
+
+    fn index(&self) -> usize {
+        match self {
+            Bookmark::Off => 0,
+            Bookmark::On => 1,
+        }
+    }
+
+    fn from_index(index: usize) -> Self {
+        match index {
+            0 => Bookmark::Off,
+            1 => Bookmark::On,
+            _ => unreachable!(),
+        }
+    }
+}

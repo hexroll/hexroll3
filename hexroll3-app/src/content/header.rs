@@ -29,14 +29,21 @@ use bevy_ui_text_input::SubmitText;
 
 use crate::{
     clients::model::{FetchEntityReason, RerollEntity},
-    content::{RenameSandboxEntity, context::ContentContext, page::ContentHeader},
+    content::{
+        RenameSandboxEntity,
+        context::{Bookmark, ContentContext},
+        page::ContentHeader,
+    },
     hexmap::{SandboxLock, elements::FetchEntityFromStorage},
-    shared::widgets::{
-        buttons::{
-            MenuButtonDisabled, MenuButtonEffects, MenuButtonSwitcher,
-            MenuButtonSwitcherState, ToggleButtonSwitcherEx, ToggleResourceWrapper,
+    shared::{
+        vtt::{StoreVttState, VttData},
+        widgets::{
+            buttons::{
+                MenuButtonDisabled, MenuButtonEffects, MenuButtonSwitcher,
+                MenuButtonSwitcherState, ToggleButtonSwitcherEx, ToggleResourceWrapper,
+            },
+            link::ContentHoverLink,
         },
-        link::ContentHoverLink,
     },
 };
 
@@ -68,6 +75,9 @@ pub struct ForwardButtonMarker;
 
 #[derive(Component)]
 pub struct ContentSpoilersMarker;
+
+#[derive(Component)]
+pub struct ContentBookmarkMarker;
 
 pub fn make_header_bundle(
     c: &mut RelatedSpawnerCommands<'_, ChildOf>,
@@ -217,6 +227,43 @@ pub fn make_header_bundle(
             },
         ))
         .with_children(|c| {
+            c.spawn((
+                Name::new("ContentBookmarkButton"),
+                ContentBookmarkMarker,
+                Node {
+                    width: Val::Px(36.0),
+                    height: Val::Px(36.0),
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+            ))
+            .menu_button_switch_ex::<Bookmark>(
+                Bookmark::default(),
+                vec![
+                    asset_server.load("icons/icon-bookmark-off.ktx2"),
+                    asset_server.load("icons/icon-bookmark-on.ktx2"),
+                ],
+                32.0,
+            )
+            .menu_button_hover_effect()
+            .observe(
+                |trigger: On<Pointer<Click>>,
+                 mut commands: Commands,
+                 content_context: Res<ContentContext>,
+                 mut vtt_data: ResMut<VttData>| {
+                    commands
+                        .entity(trigger.entity)
+                        .trigger(|entity| ToggleButtonSwitcherEx {
+                            entity,
+                            trigger_state_as_event: false,
+                            insert_state_as_resource: false,
+                        });
+                    if let Some(uid) = &content_context.current_entity_uid {
+                        vtt_data.toggle_bookmark(uid.to_string());
+                        commands.trigger(StoreVttState);
+                    }
+                },
+            );
             c.spawn((
                 Name::new("ContentSpoilersButton"),
                 ContentSpoilersMarker,
