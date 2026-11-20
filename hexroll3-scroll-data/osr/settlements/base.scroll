@@ -126,7 +126,7 @@ Settlement(Populated) {
 
   $TocEntry @ TocEntry {
     Type = Settlement
-    Title = &NamePart
+    Title = *NamePart
     Class = &class
     UUID = &uuid
   }
