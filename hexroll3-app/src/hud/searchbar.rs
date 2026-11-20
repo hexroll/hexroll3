@@ -362,9 +362,6 @@ fn on_received_search_results(
                 state: MenuButtonSwitcherState::Idle,
             });
     }
-    if trigger.search_response.results.is_empty() {
-        return;
-    }
     for p in searchbar.iter() {
         let (e, parent) = if panel.is_empty() {
             commands.entity(p).try_insert(HasRelatedDrawer);
@@ -424,12 +421,34 @@ fn on_received_search_results(
             (e, childof.0)
         };
         commands.entity(e).despawn_related::<Children>();
-        populate_search_results_panel(
-            &mut commands,
-            e,
-            &trigger.search_response,
-            &asset_server,
-        );
+        if trigger.search_response.results.is_empty() {
+            commands.entity(e).with_children(|c| {
+                c.spawn((
+                    TextColor(Srgba::new(1.0, 1.0, 1.0, 0.5).into()),
+                    TextFont {
+                        font: asset_server.load("fonts/FiraSans-Regular.ttf"),
+                        font_size: 20.0,
+                        font_smoothing: FontSmoothing::AntiAliased,
+                        ..default()
+                    },
+                    Text::new("Nothing was found".to_string()),
+                    TextLayout {
+                        ..Default::default()
+                    },
+                    Pickable {
+                        is_hoverable: false,
+                        should_block_lower: false,
+                    },
+                ));
+            });
+        } else {
+            populate_search_results_panel(
+                &mut commands,
+                e,
+                &trigger.search_response,
+                &asset_server,
+            );
+        }
 
         // NOTE: The drawer sensor is deliberatly created last so it will
         // occupy the entire search results panel height.

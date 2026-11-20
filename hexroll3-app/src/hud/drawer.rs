@@ -228,7 +228,7 @@ fn drawers_size_enforcer(
                 && !menu_state.is_closing
                 && !menu_state.keep_open
             {
-                if related.is_none() {
+                if related.is_none() && !menu_state.keep_open {
                     menu_state.timer = menu_state.secs_to_close;
                     menu_state.is_closing = true;
                 }
