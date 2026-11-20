@@ -84,7 +84,7 @@ pub fn spawn_tile<T>(
     let pos = pos.floor();
     let mut base = commands.spawn_empty();
     base.insert(ChildOf(map_parent));
-    let (overlayer, underlayer, is_dungeon) =
+    let (overlayer, underlayer, _is_dungeon) =
         get_tile_background_material(hex, map_data, tiles);
     let (xc, yc) = hexx_to_hexroll_coords(&hex);
     let display_coords = hexroll_coords_to_string(xc, yc);
@@ -118,7 +118,7 @@ pub fn spawn_tile<T>(
         };
         let y_index = HEIGHT_OF_TOP_MOST_LAYERED_TILE + (pos.y / 2000.0) + (pos.x / 10000.0);
         if let Some(mat) = underlayer {
-            if vtt_data.revealed_hex_layer(&hex) > 0 && is_dungeon {
+            if vtt_data.revealed_hex_layer(&hex) > 0 {
                 base.with_child((
                     DungeonUnderlayer {
                         hex,

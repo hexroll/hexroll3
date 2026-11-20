@@ -691,7 +691,10 @@ pub fn on_render_entity_completed(
                     adjusted_coords.zoom = adjusted_coords.zoom.map(|z| z + 1);
                 }
                 commands.trigger(GimbalshotCameraMovement {
-                    coords: GimbalshotCoords::Hex(adjusted_coords.clone()),
+                    coords: GimbalshotCoords::Hex(
+                        adjusted_coords.clone(),
+                        coords.layer as usize,
+                    ),
                 });
             } else {
                 if let Some((x, y)) = map.region_uid_to_pos_and_scale.get(&trigger.uid) {
@@ -706,13 +709,16 @@ pub fn on_render_entity_completed(
             content_stuff.current_hex_uid = Some(trigger.uid.clone());
             if let Some(entity) = map.hexes.get(coord) {
                 commands.trigger(GimbalshotCameraMovement {
-                    coords: GimbalshotCoords::Hex(crate::shared::camera::MapCoords {
-                        hex: entity.uid.clone(),
-                        x: 0.0,
-                        y: 0.0,
-                        layer: 0,
-                        zoom: None,
-                    }),
+                    coords: GimbalshotCoords::Hex(
+                        crate::shared::camera::MapCoords {
+                            hex: entity.uid.clone(),
+                            x: 0.0,
+                            y: 0.0,
+                            layer: 0,
+                            zoom: None,
+                        },
+                        0,
+                    ),
                 });
             }
         }

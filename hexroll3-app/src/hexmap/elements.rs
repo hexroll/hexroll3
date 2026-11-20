@@ -101,11 +101,6 @@ impl PreparedHexTile {
             _ => false,
         }
     }
-    #[cfg(not(feature = "experimental"))]
-    pub fn can_have_a_dungeon(&self) -> bool {
-        false
-    }
-    #[cfg(feature = "experimental")]
     pub fn can_have_a_dungeon(&self) -> bool {
         match self.feature {
             HexFeature::City => true,
@@ -217,7 +212,12 @@ impl HexMapData {
             .and_then(|selected| self.hexes.get(&selected))
             .map(|hex_data| (hex_data.uid.clone(), hex_data.hex_type.as_str().to_string()))
     }
-    pub fn get_canonical_pos(&self, hex_uid: &str, offset: Vec2) -> Option<Vec2> {
+    pub fn get_canonical_pos(
+        &self,
+        hex_uid: &str,
+        offset: Vec2,
+        ignore_angle_and_offset: bool,
+    ) -> Option<Vec2> {
         return if let Some(hex) = self.coords.get(hex_uid) {
             let layout = y_inverted_hexmap_layout();
             let hex_data = self.hexes.get(hex).unwrap();
@@ -225,10 +225,12 @@ impl HexMapData {
             let feature_metadata = hex_data.metadata.clone();
             let (angle, offset_b) = feature_metadata.feature_angle_and_offset();
             let mut offset = offset;
-            offset = offset + Vec2::new(0.0, offset_b * feature_scale);
-            offset = Transform::from_rotation(Quat::from_rotation_y(angle))
-                .transform_point(Vec3::new(offset.x, 0.0, offset.y))
-                .xz();
+            if !ignore_angle_and_offset {
+                offset = offset + Vec2::new(0.0, offset_b * feature_scale);
+                offset = Transform::from_rotation(Quat::from_rotation_y(angle))
+                    .transform_point(Vec3::new(offset.x, 0.0, offset.y))
+                    .xz();
+            }
             Some(layout.hex_to_world_pos(*hex) + offset / feature_scale)
         } else {
             None

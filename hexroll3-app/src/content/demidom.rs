@@ -2471,7 +2471,7 @@ pub fn spawner_click(
 ) -> impl Fn(On<Pointer<Click>>, Commands, Res<HexMapData>) {
     move |_, mut commands, hex_map| {
         if let Some(pos) =
-            hex_map.get_canonical_pos(&coords.hex, Vec2::new(coords.x, coords.y))
+            hex_map.get_canonical_pos(&coords.hex, Vec2::new(coords.x, coords.y), true)
         {
             commands.trigger(SpawnTokenFromLibrary {
                 pos: Vec3::new(pos.x + 0.5, HEIGHT_OF_TOKENS, pos.y - 0.5),

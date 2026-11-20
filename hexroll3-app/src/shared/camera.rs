@@ -79,7 +79,7 @@ impl Plugin for CameraPlugin {
 }
 
 pub enum GimbalshotCoords {
-    Hex(MapCoords),
+    Hex(MapCoords, usize),
     Direct { pos: Vec2, scale: f32 },
 }
 
@@ -157,11 +157,13 @@ fn tween_camera(
     >,
 ) {
     let (pos, scale, maybe_hex_uid, zoom_level_requested) = match &trigger.event().coords {
-        GimbalshotCoords::Hex(map_coords) => {
+        GimbalshotCoords::Hex(map_coords, layer) => {
             let hex_uid = map_coords.hex.clone();
-            if let Some(pos) =
-                hex_map.get_canonical_pos(&hex_uid, Vec2::new(map_coords.x, map_coords.y))
-            {
+            if let Some(pos) = hex_map.get_canonical_pos(
+                &hex_uid,
+                Vec2::new(map_coords.x, map_coords.y),
+                *layer > 0,
+            ) {
                 (
                     pos,
                     map_coords.ortho_scale_from_zoom(),
