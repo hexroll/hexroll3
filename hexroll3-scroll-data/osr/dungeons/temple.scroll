@@ -141,7 +141,7 @@ Temple(Dungeon) {
   DungeonFeatureTier3 = TempleFeatureTier3
   DungeonFeatureTier4 = TempleFeatureTier4
 
-  [1..1 map] @ DungeonMap
+  [1..3 map] @ DungeonMap
 
   WanderingMonsters @ DungeonWanderingMonsters
 }
