@@ -1,1 +1,1 @@
-pub const APP_VERSION: &str = "2606250030";
+pub const APP_VERSION: &str = "2611201729";
