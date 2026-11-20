@@ -164,6 +164,28 @@ pub fn on_token_message(
             }
 
             if !found && !already_spawned.contains(&update_msg.token_id) {
+                let (
+                    Some(light),
+                    Some(color),
+                    Some(light_color),
+                    Some(label),
+                    Some(mobility),
+                    Some(transform),
+                ) = (
+                    update_msg.light,
+                    update_msg.color,
+                    update_msg.light_color,
+                    update_msg.label.clone(),
+                    update_msg.mobility.clone(),
+                    update_msg.transform,
+                )
+                else {
+                    warn!(
+                        "Ignoring partial update for unknown token {}",
+                        update_msg.token_id
+                    );
+                    return;
+                };
                 already_spawned.insert(update_msg.token_id);
                 commands.trigger(
                     EventContext::from(crate::tokens::SpawnToken {
@@ -171,13 +193,13 @@ pub fn on_token_message(
                             token_name: update_msg.token_name.clone(),
                             glb_file: update_msg.glb_file.clone(),
                             token_id: update_msg.token_id,
-                            light: update_msg.light.unwrap(),
-                            color: update_msg.color.unwrap(),
-                            light_color: update_msg.light_color.unwrap(),
-                            label: update_msg.label.clone().unwrap(),
-                            mobility: update_msg.mobility.clone().unwrap(),
+                            light,
+                            color,
+                            light_color,
+                            label,
+                            mobility,
                         },
-                        transform: update_msg.transform.unwrap(),
+                        transform,
                     })
                     .with_source(EventSource::Peer),
                 );

@@ -205,9 +205,11 @@ pub fn request_hex_map(
     let post_map_loaded_op = trigger.0.post_map_loaded_op.clone();
     let scale_calculator = theme.tile_scale_values();
 
-    commands.trigger(PostMapLoadedOpPrefix {
-        post_map_op: post_map_loaded_op.clone(),
-    });
+    if !deferred_map_request.consume_reissue(&post_map_loaded_op) {
+        commands.trigger(PostMapLoadedOpPrefix {
+            post_map_op: post_map_loaded_op.clone(),
+        });
+    }
 
     let deferred_op = post_map_loaded_op.clone();
     if let Err(failure) = http_tasks.spawn_request(

@@ -196,13 +196,38 @@ pub struct RequestMapFromBackend {
 }
 
 #[derive(Resource, Default)]
-pub struct DeferredMapRequest(Option<PostMapLoadedOp>);
+pub struct DeferredMapRequest {
+    deferred: Option<PostMapLoadedOp>,
+    reissued: Option<PostMapLoadedOp>,
+}
 
 impl DeferredMapRequest {
     pub fn defer(&mut self, post_map_loaded_op: PostMapLoadedOp) {
-        if self.0.is_none() {
-            self.0 = Some(post_map_loaded_op);
+        if self.deferred.is_none() {
+            self.deferred = Some(post_map_loaded_op);
         }
+    }
+
+    fn take_reissue(
+        &mut self,
+        completed_op: Option<&PostMapLoadedOp>,
+    ) -> Option<PostMapLoadedOp> {
+        let post_map_loaded_op = self.deferred.take()?;
+        if completed_op == Some(&post_map_loaded_op) {
+            debug!("Deferred map request already covered by the one that completed");
+            return None;
+        }
+        self.reissued = Some(post_map_loaded_op.clone());
+        Some(post_map_loaded_op)
+    }
+
+    /// True once for a re-issued request, whose prefix already ran when it was refused.
+    pub fn consume_reissue(&mut self, post_map_loaded_op: &PostMapLoadedOp) -> bool {
+        if self.reissued.as_ref() == Some(post_map_loaded_op) {
+            self.reissued = None;
+            return true;
+        }
+        false
     }
 }
 
@@ -296,13 +321,12 @@ pub fn receive_hex_map(
             }
         }
     });
-    if request_completed && let Some(post_map_loaded_op) = deferred_map_request.0.take() {
-        if completed_op.as_ref() == Some(&post_map_loaded_op) {
-            debug!("Deferred map request already covered by the one that completed");
-        } else {
-            debug!("Re-issuing the map request that was refused as a duplicate");
-            commands.trigger(RequestMapFromBackend { post_map_loaded_op });
-        }
+    if request_completed
+        && let Some(post_map_loaded_op) =
+            deferred_map_request.take_reissue(completed_op.as_ref())
+    {
+        debug!("Re-issuing the map request that was refused as a duplicate");
+        commands.trigger(RequestMapFromBackend { post_map_loaded_op });
     }
 }
 

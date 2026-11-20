@@ -48,9 +48,10 @@ use crate::{
 };
 
 use super::network::{
-    NetworkContext, SendFullStateToPeer, broadcast_ephemeral_message, broadcast_message,
-    broadcast_state_to_new_peers, detect_first_node, receive_channel_messages,
-    receive_control_messages, receive_ephemeral_channel_messages, send_message,
+    ClearVttState, NetworkContext, SendFullStateToPeer, broadcast_ephemeral_message,
+    broadcast_message, broadcast_state_to_new_peers, detect_first_node,
+    receive_channel_messages, receive_control_messages, receive_ephemeral_channel_messages,
+    send_message,
 };
 
 use super::network::NetworkingConnection;
@@ -70,8 +71,6 @@ impl Plugin for SyncPlugin {
         app.add_observer(spawn_vfx);
         app.add_observer(on_frame_players_camera);
 
-        let my_receive_control_messages =
-            receive_control_messages(app.register_system(invalidate_state_callback));
         let receive_dice_messages = receive_ephemeral_channel_messages(
             DICE_CHANNEL_ID,
             app.register_system(dice_results_callback),
@@ -101,7 +100,7 @@ impl Plugin for SyncPlugin {
             Update,
             (
                 ((
-                    my_receive_control_messages.after(detect_first_node),
+                    receive_control_messages.after(detect_first_node),
                     (
                         receive_token_messages,
                         receive_hex_messages,
@@ -121,6 +120,7 @@ impl Plugin for SyncPlugin {
                 .chain(), // This is to ensure we broadcast state only after our state is intact
         );
         app.add_observer(on_broadcast_state_to_peer);
+        app.add_observer(on_clear_vtt_state);
         app.add_observer(on_sync_map_for_peers);
     }
 }
@@ -248,7 +248,8 @@ fn on_broadcast_state_to_peer(
     socket.end_sync(peer);
 }
 
-fn invalidate_state_callback(
+fn on_clear_vtt_state(
+    _: On<ClearVttState>,
     mut commands: Commands,
     tokens: Query<Entity, With<Token>>,
     labels: Query<Entity, With<LabelToken>>,

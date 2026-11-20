@@ -628,9 +628,11 @@ pub fn request_hex_map_standalone(
         commands.trigger(trigger.0.post_map_loaded_op.clone());
         return;
     }
-    commands.trigger(PostMapLoadedOpPrefix {
-        post_map_op: trigger.0.post_map_loaded_op.clone(),
-    });
+    if !deferred_map_request.consume_reissue(&trigger.0.post_map_loaded_op) {
+        commands.trigger(PostMapLoadedOpPrefix {
+            post_map_op: trigger.0.post_map_loaded_op.clone(),
+        });
+    }
 
     let sid = sandbox.instance.sid.clone().unwrap().clone();
     let curved_mesh_tile_set = assets.curved_mesh_tile_set.clone();
