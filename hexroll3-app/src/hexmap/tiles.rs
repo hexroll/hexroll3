@@ -158,7 +158,12 @@ fn load_hexmap_theme_resources(
     mut next_hex_map_spawner_state: ResMut<NextState<HexMapSpawnerState>>,
     themes_metadata: Res<TileSetThemesMetadata>,
     themes: Res<Assets<TileSetThemes>>,
+    current_theme: Option<Res<HexmapTheme>>,
 ) {
+    if current_theme.is_some_and(|current| current.name == trigger.event().theme) {
+        debug!("Theme '{}' is already loaded", trigger.event().theme);
+        return;
+    }
     if *curr_hex_map_spawner_state == HexMapSpawnerState::Inhibited {
         return;
     }

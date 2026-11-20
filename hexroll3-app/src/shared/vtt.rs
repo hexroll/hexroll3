@@ -115,6 +115,10 @@ impl VttData {
         self.mode.is_player() && !self.is_solo()
     }
 
+    pub fn is_joined_player(&self) -> bool {
+        self.mode == HexMapMode::Player
+    }
+
     pub fn is_player(&self) -> bool {
         self.mode.is_player()
     }
@@ -152,20 +156,27 @@ impl VttData {
 
     pub fn toggle_bookmark(&mut self, uid: String) {
         let bookmarks = self.bookmarks.get_or_insert_with(Vec::new);
-        if let Some(pos) = bookmarks.iter().position(|b| b.uid.as_deref() == Some(&uid)) {
+        if let Some(pos) = bookmarks
+            .iter()
+            .position(|b| b.uid.as_deref() == Some(&uid))
+        {
             bookmarks.remove(pos);
         } else {
-            bookmarks.insert(0, SandboxBookmark {
-                uid: Some(uid),
-                pos: None,
-                zoom: None,
-                extent: None,
-            });
+            bookmarks.insert(
+                0,
+                SandboxBookmark {
+                    uid: Some(uid),
+                    pos: None,
+                    zoom: None,
+                    extent: None,
+                },
+            );
         }
     }
 
     pub fn is_bookmarked(&self, uid: &str) -> bool {
-        self.bookmarks.as_ref()
+        self.bookmarks
+            .as_ref()
             .is_some_and(|v| v.iter().any(|b| b.uid.as_deref() == Some(uid)))
     }
 }

@@ -76,8 +76,8 @@ use super::{NodeBackendEvent, controller::BattlemapRequestType};
 use super::{
     StandaloneBackendEvent,
     controller::{
-        AppendResponse, ClientState, PerformHexMapActionInBackend, PostMapLoadedOp,
-        PostMapLoadedOpPrefix, RequestMapFromBackend, RequestMapResult,
+        AppendResponse, ClientState, DeferredMapRequest, PerformHexMapActionInBackend,
+        PostMapLoadedOp, PostMapLoadedOpPrefix, RequestMapFromBackend, RequestMapResult,
         RequestSandboxFromBackend, SearchBookmarksInBackend, SearchEntitiesInBackend,
     },
     http::LoadStateResponse,
@@ -619,6 +619,7 @@ pub fn request_hex_map_standalone(
     tiles: Res<HexMapTileMaterials>,
     theme: Res<HexmapTheme>,
     map_data: Res<HexMapData>,
+    mut deferred_map_request: ResMut<DeferredMapRequest>,
 ) {
     let Some(sandbox) = sandbox else {
         return;
@@ -635,6 +636,7 @@ pub fn request_hex_map_standalone(
     let curved_mesh_tile_set = assets.curved_mesh_tile_set.clone();
     let tiles = tiles.clone();
     let post_map_loaded_op = trigger.0.post_map_loaded_op.clone();
+    let deferred_op = post_map_loaded_op.clone();
     let scale_calculator = theme.tile_scale_values();
     let instance = sandbox.instance.clone();
 
@@ -667,7 +669,10 @@ pub fn request_hex_map_standalone(
             },
         )
         .is_err()
-    {};
+    {
+        debug!("Map request refused because another one is already in flight, deferring");
+        deferred_map_request.defer(deferred_op);
+    }
 }
 
 pub fn load_vtt_state_standalone(

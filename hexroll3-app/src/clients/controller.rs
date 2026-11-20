@@ -77,7 +77,8 @@ pub struct ApiControllerPlugin;
 
 impl Plugin for ApiControllerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(on_render_entity_completed)
+        app.init_resource::<DeferredMapRequest>()
+            .add_observer(on_render_entity_completed)
             .add_observer(backend_router::<RequestSandboxFromBackend>)
             .add_observer(backend_router::<FetchEntityFromStorage>)
             .add_observer(backend_router::<AppendSandboxEntity>)
@@ -194,6 +195,17 @@ pub struct RequestMapFromBackend {
     pub post_map_loaded_op: PostMapLoadedOp,
 }
 
+#[derive(Resource, Default)]
+pub struct DeferredMapRequest(Option<PostMapLoadedOp>);
+
+impl DeferredMapRequest {
+    pub fn defer(&mut self, post_map_loaded_op: PostMapLoadedOp) {
+        if self.0.is_none() {
+            self.0 = Some(post_map_loaded_op);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------
 #[derive(Event, PartialEq)]
 pub enum RequestMapResult {
@@ -211,9 +223,14 @@ pub fn receive_hex_map(
     vtt_data: ResMut<crate::shared::vtt::VttData>,
     user_settings: Res<UserSettings>,
     invalidate: Query<(Entity, &HexToInvalidatePostLoadMarker)>,
+    mut deferred_map_request: ResMut<DeferredMapRequest>,
 ) {
+    let mut request_completed = false;
+    let mut completed_op: Option<PostMapLoadedOp> = None;
     http_tasks.poll_responses(|_, data| {
+        request_completed = true;
         if let Some((data, post_map_loaded_op, json_obj)) = data {
+            completed_op = Some(post_map_loaded_op.clone());
             if let Some(mut data) = data {
                 // FIXME: condition this to when vtt is actually connected as well
                 if user_settings.local.unwrap_or(false) {
@@ -279,6 +296,14 @@ pub fn receive_hex_map(
             }
         }
     });
+    if request_completed && let Some(post_map_loaded_op) = deferred_map_request.0.take() {
+        if completed_op.as_ref() == Some(&post_map_loaded_op) {
+            debug!("Deferred map request already covered by the one that completed");
+        } else {
+            debug!("Re-issuing the map request that was refused as a duplicate");
+            commands.trigger(RequestMapFromBackend { post_map_loaded_op });
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------

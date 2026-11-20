@@ -48,10 +48,9 @@ use crate::{
 };
 
 use super::network::{
-    NetworkContext, NetworkingState, SendFullStateToPeer, broadcast_ephemeral_message,
-    broadcast_message, broadcast_state_to_new_peers, detect_first_node,
-    receive_channel_messages, receive_control_messages, receive_ephemeral_channel_messages,
-    send_message,
+    NetworkContext, SendFullStateToPeer, broadcast_ephemeral_message, broadcast_message,
+    broadcast_state_to_new_peers, detect_first_node, receive_channel_messages,
+    receive_control_messages, receive_ephemeral_channel_messages, send_message,
 };
 
 use super::network::NetworkingConnection;
@@ -116,10 +115,8 @@ impl Plugin for SyncPlugin {
                     .chain())
                 // NOTE: this is to ensure we run these systems only if we are connected
                 .run_if(in_state(NetworkingConnection::Connected)),
-                broadcast_state_to_new_peers.run_if(
-                    in_state(NetworkingConnection::Connected)
-                        .and(in_state(NetworkingState::Initialized)),
-                ),
+                // NOTE: Keeping players peer list up-to-date while connected.
+                broadcast_state_to_new_peers.run_if(in_state(NetworkingConnection::Connected)),
             )
                 .chain(), // This is to ensure we broadcast state only after our state is intact
         );
@@ -247,6 +244,7 @@ fn on_broadcast_state_to_peer(
         peer,
         MapMessage::ChangeTheme(theme.name.clone()),
     );
+    send_hex_message(&mut socket, peer, MapMessage::ReloadMap(None));
     socket.end_sync(peer);
 }
 

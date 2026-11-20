@@ -63,9 +63,9 @@ use super::controller::{BattlemapRequestType, SearchEntitiesInBackend};
 use super::{
     RemoteBackendEvent,
     controller::{
-        AppendResponse, ClientState, PerformHexMapActionInBackend, PostMapLoadedOp,
-        RequestMapFromBackend, RequestSandboxFromBackend, RequestVttSessionFromBackend,
-        VttSessionResponse, VttStateApiController,
+        AppendResponse, ClientState, DeferredMapRequest, PerformHexMapActionInBackend,
+        PostMapLoadedOp, RequestMapFromBackend, RequestSandboxFromBackend,
+        RequestVttSessionFromBackend, VttSessionResponse, VttStateApiController,
     },
     model::{FetchEntityReason, RerollEntity, SearchResponse},
 };
@@ -189,6 +189,7 @@ pub fn request_hex_map(
     user_settings: Res<UserSettings>,
     theme: Res<HexmapTheme>,
     mut commands: Commands,
+    mut deferred_map_request: ResMut<DeferredMapRequest>,
 ) {
     let Some(sandbox_uid) = &user_settings.sandbox else {
         return;
@@ -208,7 +209,8 @@ pub fn request_hex_map(
         post_map_op: post_map_loaded_op.clone(),
     });
 
-    let _ = http_tasks.spawn_request(
+    let deferred_op = post_map_loaded_op.clone();
+    if let Err(failure) = http_tasks.spawn_request(
         &mut http_agent,
         url,
         api_key,
@@ -229,7 +231,10 @@ pub fn request_hex_map(
                 (None, post_map_loaded_op.clone(), None)
             }
         },
-    );
+    ) {
+        debug!("Map request was refused ({failure:?}) - deferring");
+        deferred_map_request.defer(deferred_op);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------
