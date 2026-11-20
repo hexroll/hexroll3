@@ -196,6 +196,14 @@ fn append_and_reroll(
     Ok(uid)
 }
 
+fn district_has_tavern(builder: &SandboxBuilder, district_uid: &str) -> bool {
+    builder
+        .sandbox
+        .repo
+        .load(district_uid)
+        .is_ok_and(|district| district["Tavern"].as_array().is_some_and(|v| !v.is_empty()))
+}
+
 // ---------------------------------------------------------------------------------------------------------
 pub fn append_land_hex_entity_standalone(
     trigger: On<StandaloneBackendEvent<AppendSandboxEntity>>,
@@ -384,6 +392,15 @@ pub fn append_settlement_building_standlone(
             hex_map.reconstruct(&mut instance);
 
             let builder = SandboxBuilder::from_instance(&instance);
+
+            // Tavern is a singular district slot: appending again would
+            // silently overwrite (orphan) the existing one instead of erroring.
+            if event.attr == "Tavern" && district_has_tavern(&builder, &district_uid) {
+                return Some(AppendResponse::Failed(
+                    "This district already has an inn".to_string(),
+                ));
+            }
+
             let Ok(mut blueprint) = builder.sandbox.blueprint.lock() else {
                 return None;
             };
@@ -451,7 +468,13 @@ pub fn remove_entity_standalone(
     let event = trigger.event().0.clone();
     let instance = sandbox.instance.clone();
     let maybe_context_uid = content_context.current_entity_uid.clone();
-    let content_history_to_verify = content_context.history.clone();
+    let content_history_to_verify: Vec<String> = content_context
+        .history
+        .iter()
+        .chain(content_context.fistory.iter())
+        .chain(maybe_context_uid.iter())
+        .cloned()
+        .collect();
 
     sandbox.cache.clone().invalidate_all();
 

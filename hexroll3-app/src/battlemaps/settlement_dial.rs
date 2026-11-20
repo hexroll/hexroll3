@@ -76,7 +76,8 @@ fn setup(
         meshes.add(Plane3d::new(Vec3::NEG_Z, Vec2::splat(ICON_SIZE))),
         meshes.add(Circle::new(1.0)),
     );
-    let location_icon_mesh = meshes.add(Plane3d::new(Vec3::NEG_Z, Vec2::splat(LOCATION_ICON_SIZE)));
+    let location_icon_mesh =
+        meshes.add(Plane3d::new(Vec3::NEG_Z, Vec2::splat(LOCATION_ICON_SIZE)));
     dial_assets.add_item(
         DialIcon::Shop,
         "icons/icon-dwelling.ktx2",
@@ -198,7 +199,7 @@ fn on_spawn_settlement_dial(
                 )
                 .make_conditional_and_lockable(
                     locked.value.on(),
-                    user_settings.local.unwrap_or(false) && false,
+                    user_settings.local.unwrap_or(false) && trigger.building_uid.is_none(),
                 );
             if let Some(uid) = trigger.building_uid.clone() {
                 c.spawn_empty()

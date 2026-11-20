@@ -56,6 +56,7 @@ impl ContentContext {
 
     pub fn invalidate_history_entry(&mut self, uid: &str) {
         self.history.retain(|v| v != uid);
+        self.fistory.retain(|v| v != uid);
         if let Some(current_uid) = &self.current_entity_uid
             && current_uid == uid
         {

@@ -51,6 +51,7 @@ use crate::{
         },
         reveal_hex, update_hex_map_tiles,
     },
+    hud::ShowTransientUserMessage,
     shared::{
         asynchttp::{ApiHandler, AsyncBackendTasks},
         camera::{GimbalshotCameraMovement, GimbalshotCoords},
@@ -341,6 +342,7 @@ pub fn receive_renaming_result(
 pub enum AppendResponse {
     MapScopeEntity(String, Option<String>),
     HexScopeEntity(String, hexx::Hex, Option<String>),
+    Failed(String),
     Unknown,
 }
 
@@ -354,43 +356,50 @@ pub fn receive_appended_feature(
 ) {
     http_tasks.poll_responses(|_, data| {
         cursor_controller.done(&mut commands, *window);
-        if let Some(data) = data {
-            match data {
-                AppendResponse::MapScopeEntity(uid, fetch_uid) => {
-                    commands.trigger(RequestMapFromBackend {
-                        post_map_loaded_op: PostMapLoadedOp::InvalidateVisible(
-                            if content_mode.get() == &ContentMode::SplitScreen {
-                                Some(fetch_uid.unwrap_or(uid.to_string()))
-                            } else {
-                                None
-                            },
-                        ),
-                    });
-                }
-                AppendResponse::HexScopeEntity(uid, hex_coords, fetch_uid) => {
-                    commands.spawn(HexToInvalidatePostLoadMarker(hex_coords));
-                    // NOTE: Oceans have a special care here. If we have just
-                    // materialized a previously revealed ocean hex, we must
-                    // upgrade it to a standard hex and refresh any VTT peers.
-                    if vtt_data.ocean_upgrade(&hex_coords) {
-                        commands.trigger(SyncMapForPeers(MapMessage::HexStateChange(
-                            HexState {
-                                coords: hex_coords,
-                                is_ocean: false,
-                                state: Some(HexRevealState::Full(Some(0))),
-                            },
-                        )));
-                    }
-                    commands.trigger(RequestMapFromBackend {
-                        post_map_loaded_op: PostMapLoadedOp::FetchEntity(
-                            fetch_uid.unwrap_or(uid.to_string()),
-                        ),
-                    });
-                }
-                _ => {}
-            }
-            commands.trigger(SyncMapForPeers(MapMessage::ReloadMap(None)));
+        let Some(data) = data else {
+            return;
+        };
+        if let AppendResponse::Failed(message) = data {
+            commands.trigger(ShowTransientUserMessage {
+                text: message,
+                special: None,
+                keep_alive: None,
+            });
+            return;
         }
+        match data {
+            AppendResponse::MapScopeEntity(uid, fetch_uid) => {
+                commands.trigger(RequestMapFromBackend {
+                    post_map_loaded_op: PostMapLoadedOp::InvalidateVisible(
+                        if content_mode.get() == &ContentMode::SplitScreen {
+                            Some(fetch_uid.unwrap_or(uid.to_string()))
+                        } else {
+                            None
+                        },
+                    ),
+                });
+            }
+            AppendResponse::HexScopeEntity(uid, hex_coords, fetch_uid) => {
+                commands.spawn(HexToInvalidatePostLoadMarker(hex_coords));
+                // NOTE: Oceans have a special care here. If we have just
+                // materialized a previously revealed ocean hex, we must
+                // upgrade it to a standard hex and refresh any VTT peers.
+                if vtt_data.ocean_upgrade(&hex_coords) {
+                    commands.trigger(SyncMapForPeers(MapMessage::HexStateChange(HexState {
+                        coords: hex_coords,
+                        is_ocean: false,
+                        state: Some(HexRevealState::Full(Some(0))),
+                    })));
+                }
+                commands.trigger(RequestMapFromBackend {
+                    post_map_loaded_op: PostMapLoadedOp::FetchEntity(
+                        fetch_uid.unwrap_or(uid.to_string()),
+                    ),
+                });
+            }
+            _ => {}
+        }
+        commands.trigger(SyncMapForPeers(MapMessage::ReloadMap(None)));
     });
 }
 
