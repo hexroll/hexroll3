@@ -97,7 +97,7 @@ Hex {
    %>
 
   Header! ~ <%
-    {%if length(Dungeon)==1%}
+    {%if length(Dungeon)==1 and not Settlement%}
     {{Dungeon[0].Header}}
     {%elif Residency %}
     {{Residency[0].Header}}
@@ -138,7 +138,7 @@ Hex {
 
         <h5> Under the {{Settlement[0].class}} </h5>
 
-        {{reroller(Dungeon[0], "", False)}}
+        {{reroller(Dungeon[0], "", True)}}
         The <strong><a href="{{sandbox()}}/location/{{Dungeon[0].uuid}}">{{Dungeon[0].Header}}</a></strong> is hidden
         under the city.
 
@@ -147,7 +147,7 @@ Hex {
 
       {%else%}
 
-        {{reroller(Dungeon[0], "", False)}}
+        {{reroller(Dungeon[0], "", True)}}
         The <strong><a href="{{sandbox()}}/location/{{Dungeon[0].uuid}}">{{Dungeon[0].Header}}</a></strong> is hidden
         {%if Terrain.Hideout%}{{Terrain.Hideout}}{%endif%} somewhere {{Terrain.Location}}.
 
