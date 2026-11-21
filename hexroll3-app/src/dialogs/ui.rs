@@ -30,6 +30,7 @@ use rand::{Rng, seq::index::sample};
 
 use crate::clients::http::save_vtt_state;
 use crate::clients::{setup_group_mode, setup_solo_mode};
+use crate::hud::ShowTransientUserMessage;
 use crate::hexmap::{
     HexFeature, spawn_feature_knobs, spawn_terrain_knobs, spawn_volume_knobs,
     tune_editor_for_realm_type, tune_editor_params_for_realm_type,
@@ -580,8 +581,12 @@ fn show_game_mode_options(
                     for modal in modals.iter() {
                         commands.entity(modal).try_despawn();
                     }
+                    let Some(sandbox_id) = make_sandbox(&mut user_settings, v.clone()) else {
+                        report_failed_roll(&mut commands);
+                        return;
+                    };
                     commands.run_system_cached(setup_group_mode);
-                    make_sandbox(&mut commands, &mut user_settings, v.clone());
+                    open_new_sandbox(&mut commands, sandbox_id);
                     commands.run_system_cached(save_vtt_state);
                     commands.run_system_cached(show_new_sandbox_options);
                 },
@@ -607,8 +612,12 @@ fn show_game_mode_options(
                     for modal in modals.iter() {
                         commands.entity(modal).try_despawn();
                     }
+                    let Some(sandbox_id) = make_sandbox(&mut user_settings, input.clone()) else {
+                        report_failed_roll(&mut commands);
+                        return;
+                    };
                     commands.run_system_cached(setup_solo_mode);
-                    make_sandbox(&mut commands, &mut user_settings, input.clone());
+                    open_new_sandbox(&mut commands, sandbox_id);
                     commands.run_system_cached(save_vtt_state);
                     commands.run_system_cached(show_advanced_generator);
                 },
@@ -977,36 +986,44 @@ impl PanelBuilder for bevy::ecs::relationship::RelatedSpawnerCommands<'_, ChildO
     }
 }
 
-fn make_sandbox(
-    commands: &mut Commands,
-    user_settings: &mut UserSettings,
-    input: NewSandboxParams,
-) {
+fn make_sandbox(user_settings: &mut UserSettings, input: NewSandboxParams) -> Option<String> {
     let mut rng = rand::thread_rng();
     let sandbox_id: String = (0..10).map(|_| rng.sample(Alphanumeric) as char).collect();
-    if let Ok(_) = roll_new_sandbox(&sandbox_id, &input.edition)
-        .map_err(|err| error!("Error rolling new sandbox: {}", err.to_string()))
-    {
-        user_settings.sandbox = Some(sandbox_id.clone());
-        user_settings.local = Some(true);
-        if let Some(existing) = user_settings
-            .sandboxes
-            .iter_mut()
-            .find(|s| s.sandbox.as_ref() == Some(&sandbox_id))
-        {
-            existing.last_used = Some(chrono::Utc::now().timestamp() as u64);
-        } else {
-            user_settings.sandboxes.push(SandboxRef {
-                sandbox: Some(sandbox_id.clone()),
-                key: None,
-                last_used: Some(chrono::Utc::now().timestamp() as u64),
-                local: Some(true),
-            });
-        }
-        commands.trigger(StandaloneBackendEvent(RequestSandboxFromBackend {
-            sandbox_uid: sandbox_id.to_string(),
-            pairing_key: None,
-        }));
-        user_settings.save();
+    if let Err(err) = roll_new_sandbox(&sandbox_id, &input.edition) {
+        error!("Error rolling new sandbox: {err}");
+        return None;
     }
+    user_settings.sandbox = Some(sandbox_id.clone());
+    user_settings.local = Some(true);
+    if let Some(existing) = user_settings
+        .sandboxes
+        .iter_mut()
+        .find(|s| s.sandbox.as_ref() == Some(&sandbox_id))
+    {
+        existing.last_used = Some(chrono::Utc::now().timestamp() as u64);
+    } else {
+        user_settings.sandboxes.push(SandboxRef {
+            sandbox: Some(sandbox_id.clone()),
+            key: None,
+            last_used: Some(chrono::Utc::now().timestamp() as u64),
+            local: Some(true),
+        });
+    }
+    user_settings.save();
+    Some(sandbox_id)
+}
+
+fn open_new_sandbox(commands: &mut Commands, sandbox_id: String) {
+    commands.trigger(StandaloneBackendEvent(RequestSandboxFromBackend {
+        sandbox_uid: sandbox_id,
+        pairing_key: None,
+    }));
+}
+
+fn report_failed_roll(commands: &mut Commands) {
+    commands.trigger(ShowTransientUserMessage {
+        text: "Could not roll a new sandbox, see the log for details".to_string(),
+        special: None,
+        keep_alive: None,
+    });
 }
