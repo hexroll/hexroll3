@@ -384,7 +384,7 @@ fn on_spawn_dungeon_map(
                 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
                 // STAIRS
                 //
-                if let Some(e) = &area.e {
+                for e in area.e.iter().chain(&area.trapdoors) {
                     const ROTATIONS: [f32; 4] = [
                         2.0 * std::f32::consts::FRAC_PI_2,
                         1.0 * std::f32::consts::FRAC_PI_2,
@@ -1152,6 +1152,8 @@ struct Area {
     uuid: String,
     #[serde(default)]
     e: Option<Entrance>,
+    #[serde(default)]
+    trapdoors: Vec<Entrance>,
     #[serde(default)]
     d: Option<Position>,
     #[serde(default)]

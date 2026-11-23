@@ -670,7 +670,16 @@ fn stamp_potential_exit_from_area(
             let area_helper = AreaHelper::from_obj(&obj);
 
             if area_helper.is_pos_inside(stairs_x, stairs_y) {
-                obj.insert("e".to_string(), serde_json::json!({"x":stairs_x, "y":stairs_y, "d":stairs_d, "t":2}));
+                let stairs = serde_json::json!({"x":stairs_x, "y":stairs_y, "d":stairs_d, "t":2});
+                let e_is_free_for_older_readers = !obj.contains_key("e");
+                if e_is_free_for_older_readers {
+                    obj.insert("e".to_string(), stairs);
+                } else {
+                    let trapdoors = obj.entry("trapdoors").or_insert_with(|| serde_json::json!([]));
+                    if let Some(trapdoors) = trapdoors.as_array_mut() {
+                        trapdoors.push(stairs);
+                    }
+                }
             }
         }
     }
