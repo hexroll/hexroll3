@@ -51,7 +51,7 @@ use bevy_inspector_egui::bevy_egui::input::EguiWantsInput;
 
 use bevy::asset::io::web::WebAssetPlugin;
 use bevy_inspector_egui::bevy_egui::{EguiGlobalSettings, EguiPlugin};
-use bevy_mod_outline::{AutoGenerateOutlineNormalsPlugin, OutlinePlugin};
+use bevy_mod_outline::OutlinePlugin;
 use bevy_simple_scroll_view::ScrollViewPlugin;
 use bevy_tweening::TweeningPlugin;
 
@@ -179,7 +179,7 @@ fn main() {
         .add_plugins(ApiClientPlugin)
         .add_plugins(StandaloneClientPlugin)
         .add_plugins(MeshPickingPlugin)
-        .add_plugins((OutlinePlugin, AutoGenerateOutlineNormalsPlugin::default()))
+        .add_plugins(OutlinePlugin)
         .add_plugins(VttPlugin)
         .add_plugins(DicePlugin);
 
