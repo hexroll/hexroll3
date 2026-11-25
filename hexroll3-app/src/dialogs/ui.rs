@@ -45,6 +45,7 @@ use crate::{
             PostMapLoadedOp, RequestMapFromBackend, RequestMapResult,
             RequestSandboxFromBackend, RequestVttSessionFromBackend,
         },
+        available_editions,
         model::SandboxMode,
         roll_new_sandbox,
     },
@@ -406,8 +407,9 @@ fn show_edition_options(
                         },
                     );
                 };
-                button("osr");
-                button("o5e");
+                for edition in available_editions() {
+                    button(&edition);
+                }
             });
         });
 }

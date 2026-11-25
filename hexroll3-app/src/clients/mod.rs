@@ -43,6 +43,19 @@ pub fn main_scrolls_repo_path() -> PathBuf {
     UserSettings::assets_path().join("scrolls")
 }
 
+pub fn available_editions() -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(main_scrolls_repo_path()) else {
+        return Vec::new();
+    };
+    let mut editions: Vec<String> = entries
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().join("main.scroll").is_file())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    editions.sort_by_key(|edition| (edition != "osr", edition.clone()));
+    editions
+}
+
 pub fn roll_new_sandbox(id: &str, edition: &str) -> Result<String> {
     let mut instance = SandboxInstance::new();
     let filepath = UserSettings::sandbox_path(id);
